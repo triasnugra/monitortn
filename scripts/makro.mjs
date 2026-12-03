@@ -124,6 +124,7 @@ export function macroLayer({ cfg: c0, now, trades = [], file, auto = null }) {
   const dekat = T.filter(x => near(x).length), luar = T.filter(x => !near(x).length);
   const row = (g, a) => ({ g, ...meanSe(a.map(x => x.r)), tp: a.filter(x => x.tp).length });
   const per = {};
+  for (const e of hiE) if (e.t <= now) per[e.jenis] ??= [];   // jenis yang sudah pernah rilis tetap tampil walau n=0
   for (const x of T) for (const e of near(x)) (per[e.jenis] ??= []).push(x);
   res.uji = {
     grup: [row('dekat event (jendela)', dekat), row('di luar jendela', luar)],
