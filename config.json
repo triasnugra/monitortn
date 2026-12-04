@@ -17,7 +17,8 @@
    "nama": "Mesin tnv2 (gerbang)",
    "repo": "tnv2",
    "agen": "Eliz v2",
-   "start": "2026-10-29"
+   "start": "2026-10-29",
+   "fwd": "forward-report-v2.json"
   },
   {
    "id": "tnv2c2",
