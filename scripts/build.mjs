@@ -93,20 +93,28 @@ function levelStat(f){
  const L=Object.values(g),u=L.length;if(!u)return{ok:false,n,u:0};
  const lv=L.map(v=>sum(v.map(net))/v.length),m=sum(lv)/u,sd=u>1?Math.sqrt(sum(lv.map(x=>(x-m)**2))/(u-1)):null;
  const tp=L.filter(v=>v[0].hasil==='TP').length,sl=L.filter(v=>v[0].hasil==='SL').length,big=L.reduce((a,v)=>v.length>a.n?{n:v.length,a:v[0].aset,d:v[0].arah}:a,{n:0});
- return{ok:true,n,u,dup:n-u,neff:n*n/sum(L.map(v=>v.length**2)),mean:m,sd,sqn:sd>0?Math.sqrt(u)*m/sd:null,tp,sl,exp:u-tp-sl,big}}
+ const ar={};for(const s of['LONG','SHORT']){const x=L.map((v,i)=>v[0].arah===s?lv[i]:null).filter(z=>z!=null),mu=x.length?sum(x)/x.length:null,sv=x.length>1?Math.sqrt(sum(x.map(z=>(z-mu)**2))/(x.length-1)):null;ar[s]={u:x.length,mean:mu,se:sv==null?null:sv/Math.sqrt(x.length)}}
+ return{ok:true,n,u,dup:n-u,arah:ar,neff:n*n/sum(L.map(v=>v.length**2)),mean:m,sd,sqn:sd>0?Math.sqrt(u)*m/sd:null,tp,sl,exp:u-tp-sl,big}}
 function levelMd(out){let m='\n## Level unik (trade independen)\n';
  for(const e of out.engines){const l=e.level;if(!l||!l.ok){m+=`- ${e.id}: data belum cukup\n`;continue}
-  m+=`- ${e.id}: terisi ${l.n} baris = ${l.u} level unik (duplikat ${l.dup}); N efektif ${l.neff.toFixed(0)}; R/trade per baris ${f2(e.all.netR)} vs R/level ${f2(l.mean)} (SD ${f2(l.sd)}, SQN level ${f2(l.sqn)}${l.u<30?', N<30':''}); TP/SL/kedaluwarsa per level (baris pertama) ${l.tp}/${l.sl}/${l.exp}; level paling berulang ${l.big.a} ${l.big.d} ${l.big.n}x\n`}
+  m+=`- ${e.id}: terisi ${l.n} baris = ${l.u} level unik (duplikat ${l.dup}); N efektif ${l.neff.toFixed(0)}; R/trade per baris ${f2(e.all.netR)} vs R/level ${f2(l.mean)} (SD ${f2(l.sd)}, SQN level ${f2(l.sqn)}${l.u<30?', N<30':''}); TP/SL/kedaluwarsa per level (baris pertama) ${l.tp}/${l.sl}/${l.exp}; level paling berulang ${l.big.a} ${l.big.d} ${l.big.n}x; per arah (R/level ± galat baku antar-level): LONG n=${l.arah.LONG.u} ${f2(l.arah.LONG.mean)} ± ${f2(l.arah.LONG.se)}, SHORT n=${l.arah.SHORT.u} ${f2(l.arah.SHORT.mean)} ± ${f2(l.arah.SHORT.se)}\n`}
  return m+'- Catatan: level = koin, arah, entry, SL, TP sama. Baris di level yang sama sering keluar bersamaan, jadi bukan bukti independen. SQN level jangan ditafsirkan sebelum level unik >= 30.\n'}
 function tharpMd(out){let m='\n## Uji ala Van Tharp (SQN, biaya, distribusi R)\n';
  for(const e of out.engines){const t=e.tharp;if(!t||!t.ok){m+=`- ${e.id}: data belum cukup\n`;continue}
   m+=`- ${e.id}: N=${t.n}, R/trade ${t.mean.toFixed(2)}, SD ${t.sd.toFixed(2)}, SQN ${t.sqn==null?'-':t.sqn.toFixed(2)} (SQN100 ${t.sqn100==null?'-':t.sqn100.toFixed(2)}, ${t.cls}); biaya impas ${t.be.toFixed(2)}%; biaya 0,1/0,3/0,5%: ${[1,3,4].map(i=>t.biaya[i].r.toFixed(2)).join(' / ')}R; 3 trade teratas = ${t.top3==null?'-':(t.top3*100).toFixed(0)+'%'} dari total untung; R/trade tanpa 3 teratas ${t.meanEx3==null?'-':t.meanEx3.toFixed(2)}\n    distribusi R: ${t.dist.map(d=>d.l+': '+d.n).join(' | ')}\n`}
  return m+'- Catatan: SQN bergantung pada jumlah trade; sebelum N >= 30 jangan ditafsirkan. Skala kelas SQN adalah acuan umum, cocokkan dengan buku.\n'}
 function f2(x){return x==null?'-':x.toFixed(2)}
+function resmiMd(out){let m='\n## Hitungan resmi mesin (forward-report.json, satu order aktif per koin)\n';
+ for(const e of out.engines){const r=e.resmi;m+=r?`- ${e.id}: terisi ${r.terisi}/${out.cfg.minTrades}, minggu berbeda ${r.minggu}/${out.cfg.minWeeks}, selesai ${r.selesai}, menunggu ${r.menunggu}, dilewati dedupe ${r.dedupe}${r.mesinLain?`, diabaikan karena mesin berubah ${r.mesinLain}`:''}; evaluasi ${r.ready?'BOLEH':'BELUM boleh'} (laporan mesin ${r.dibuat?r.dibuat.slice(0,16):'-'} UTC); monitor menghitung terisi ${e.all.terisi} baris tanpa dedupe itu\n`:`- ${e.id}: forward-report.json tidak tersedia\n`}
+ return m+'- Catatan: hitungan resmi inilah yang dipakai gerbang protokol. Mesin sengaja menyembunyikan angka kinerja sampai gerbang terpenuhi.\n'}
 W('kuning','monitor','Penilaian monitor memakai hasil jurnal mesin (masa order 7 hari), bukan penilaian candle sendiri, sehingga tidak ada EXPIRED 3 hari yang menutup sinyal pemenang','Bila angka monitor berbeda dari jurnal mesin, itu bug monitor: laporkan');
 for(const e of out.engines)if(!e.layak)W('merah',e.id,'BELUM LAYAK uang sungguhan: '+e.ready.filter(x=>!x[0]).map(x=>x[1]).join('; '),'Jika tetap trading di Binance, risiko maks 0,25% per trade');
+// Hitungan RESMI mesin (data/forward-report.json: aturan satu order aktif per koin). Hanya informasi; tidak mengubah penilaian monitor.
+async function getFwd(e){try{if(LOCAL){const p=`${LOCAL}/${e.repo}-main/data/forward-report.json`;return fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):null}
+ const r=await fetch(`https://raw.githubusercontent.com/${C.owner}/${e.repo}/main/data/forward-report.json`,{headers:TOK?{Authorization:'token '+TOK}:{},signal:AbortSignal.timeout(10000)});return r.ok?await r.json():null}catch{return null}}
+for(const e of out.engines){const F=await getFwd(C.engines.find(x=>x.id===e.id));e.resmi=F&&F.counts?{terisi:F.counts.terisi,selesai:F.counts.selesai,menunggu:F.counts.menunggu,dedupe:F.counts.dilewati_dedupe,minggu:F.counts.minggu_berbeda,ready:!!F.ready,mesinLain:F.counts.diabaikan_mesin_lain||0,dibuat:F.dibuat||null}:null}
 let EZ=[];try{EZ=JSON.parse(fs.readFileSync('data/eliz-posts.json','utf8'))}catch{}
-const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>tick.add(m[1])));
+const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>{if(!['EUR','USD'].includes(m[1]))tick.add(m[1])}));
 out.eliz={posts:EZ.slice(-10).reverse(),tickers:[...tick],lastPost:EZ.at(-1)?.tgl||null,cocok:[...tick].map(t=>({t,sinyal:out.engines.map(e=>({e:e.id,n:e.jurnal.slice(0,120).filter(r=>r.a===t).slice(0,3).map(r=>r.d+' '+r.w.slice(5,10)+' '+r.h)}))}))};
 if(!EZ.length)W('kuning','eliz','data/eliz-posts.json kosong','Tambahkan postingan terbaru @eliz883');
 else if((now-new Date(EZ.at(-1).tgl))/DAY>3)W('kuning','eliz',`Postingan @eliz883 terakhir di monitor sudah ${((now-new Date(EZ.at(-1).tgl))/DAY).toFixed(0)} hari`,'Perbarui data/eliz-posts.json');
@@ -122,7 +130,7 @@ for(const e of out.engines)md+=`| ${e.nama} | ${e.all.sinyal} | ${e.all.terisi} 
 md+=`\n## LONG vs SHORT\n`;for(const e of out.engines)md+=`- ${e.id}: LONG n=${e.dir.LONG.terisi} R/trade ${f(e.dir.LONG.netR)}; SHORT n=${e.dir.SHORT.terisi} R/trade ${f(e.dir.SHORT.netR)}\n`;
 md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
 md+=`\n## Postingan terbaru @eliz883 (tickers: ${out.eliz.tickers.join(', ')||'-'})\n`;for(const p of out.eliz.posts.slice(0,5))md+=`- ${p.tgl}: ${p.teks.slice(0,400)}\n`;
-md+=OV+EVM.md+tharpMd(out)+levelMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
+md+=OV+EVM.md+tharpMd(out)+levelMd(out)+resmiMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
 out.laporan=md;
 let LG=[];if(!LOCAL){const r=await fetch(`https://${C.owner}.github.io/monitortn/laporan-log.json`);if(r.ok)LG=await r.json();else if(r.status!==404)throw new Error('laporan-log.json HTTP '+r.status+': build dihentikan agar riwayat tidak hilang')}
 if(process.env.LOG_IN)LG=JSON.parse(fs.readFileSync(process.env.LOG_IN,'utf8'));
