@@ -49,7 +49,7 @@ const dir={};for(const s of['LONG','SHORT'])dir[s]=stats(all.filter(r=>r.arah===
  const dupN=all.filter(r=>r.hasil==='menunggu').length-pend.length;if(dupN>0)W('info',e.id,dupN+' sinyal menunggu duplikat (koin, arah, entry sama dengan analisis lebih baru) disembunyikan',null);for(const r of pend){const p=await price(r.aset);r.px=p;r.dist=p?(p-+r.entry)/+r.entry*100:null}
  const ready=[[st.terisi>=C.minTrades,`Trade terisi ${st.terisi}/${C.minTrades}`],[st.minggu>=C.minWeeks,`Minggu ${st.minggu}/${C.minWeeks}`],[!!st.ci&&st.ci[0]>0,'CI95 bawah R/trade > 0'],[st.pf>=1.2,'Profit factor >= 1,2']];
  if(th.ok&&th.n>=30){if(th.be<0.3)W('kuning',e.id,`Edge tipis terhadap biaya: biaya impas ${th.be.toFixed(2)}% (asumsi ${C.costPct}%). Selisih biaya/slippage kecil dapat menghapus profit`,'Uji biaya nyata di Binance (fee tier, slippage) sebelum uang sungguhan');if(th.top3!=null&&th.top3>0.5)W('kuning',e.id,`Hasil terkonsentrasi: 3 trade teratas = ${(th.top3*100).toFixed(0)}% dari total untung`,'Tanpa 3 trade itu R/trade = '+(th.meanEx3==null?'-':th.meanEx3.toFixed(2)))}
- out.engines.push({id:e.id,nama:e.nama,start:e.start,tharp:th,level:levelStat(all.filter(fin)),all:st,sejakBersama:sc,tujuhHari:s7,dir,ready,layak:ready.every(x=>x[0]),
+ out.engines.push({id:e.id,nama:e.nama,start:e.start,tharp:th,level:levelStat(all.filter(fin)),klaster:klasterStat(all.filter(fin)),all:st,sejakBersama:sc,tujuhHari:s7,dir,ready,layak:ready.every(x=>x[0]),
   jurnal:[...all].reverse().map(r=>{const x=+r.tx;return{w:r.waktu.slice(0,16),a:r.aset,d:r.arah,en:r.entry,sl:r.sl,tp:r.tp,h:r.hasil,R:r.R,al:r.alasan,sk:r.score??null,gr:r.grade??null,wx:Number.isFinite(x)&&x>0?new Date(x).toISOString().slice(0,16).replace('T',' '):null,wd:Number.isFinite(x)&&x>0&&+r.due===x}}),
   pending:pend.map(r=>({a:r.aset,d:r.arah,en:r.entry,sl:r.sl,tp:r.tp,px:r.px,dist:r.dist,w:r.waktu.slice(0,10),wt:r.waktu.slice(0,16),rk:r.rk}))});
  const lastAny=J.at(-1),age=(now-new Date(lastAny.waktu.replace(' UTC','Z').replace(' ','T')))/36e5;
@@ -95,6 +95,18 @@ function levelStat(f){
  const tp=L.filter(v=>v[0].hasil==='TP').length,sl=L.filter(v=>v[0].hasil==='SL').length,big=L.reduce((a,v)=>v.length>a.n?{n:v.length,a:v[0].aset,d:v[0].arah}:a,{n:0});
  const ar={};for(const s of['LONG','SHORT']){const x=L.map((v,i)=>v[0].arah===s?lv[i]:null).filter(z=>z!=null),mu=x.length?sum(x)/x.length:null,sv=x.length>1?Math.sqrt(sum(x.map(z=>(z-mu)**2))/(x.length-1)):null;ar[s]={u:x.length,mean:mu,se:sv==null?null:sv/Math.sqrt(x.length)}}
  return{ok:true,n,u,dup:n-u,arah:ar,neff:n*n/sum(L.map(v=>v.length**2)),mean:m,sd,sqn:sd>0?Math.sqrt(u)*m/sd:null,tp,sl,exp:u-tp-sl,big}}
+// ===== Klaster hari-arah: semua baris terisi pada hari UTC (waktu sinyal) dan arah yang sama = SATU unit (diagnostik; tidak mengubah mesin) =====
+// Alasan: puluhan SHORT koin berbeda pada hari yang sama bergerak bersama pasar, jadi bukan sampel independen. R/klaster = rata-rata R sesudah biaya per klaster (bobot sama).
+function klasterStat(f){
+ const g={};for(const r of f)(g[r.waktu.slice(0,10)+'|'+r.arah]??=[]).push(net(r));
+ const K=Object.entries(g).map(([k,v])=>({d:k.split('|')[0],arah:k.split('|')[1],n:v.length,r:sum(v)/v.length})),u=K.length;if(!u)return{ok:false,n:f.length,u:0};
+ const st=a=>{const m=a.length?sum(a)/a.length:null,sd=a.length>1?Math.sqrt(sum(a.map(x=>(x-m)**2))/(a.length-1)):null;return{u:a.length,mean:m,sd,se:sd==null?null:sd/Math.sqrt(a.length),t:sd>0?m/(sd/Math.sqrt(a.length)):null}};
+ const all=st(K.map(x=>x.r)),n=f.length,besar=K.filter(x=>x.n>=10),top=K.reduce((a,x)=>x.n>a.n?x:a,{n:0});
+ return{ok:true,n,u,all,arah:{LONG:st(K.filter(x=>x.arah==='LONG').map(x=>x.r)),SHORT:st(K.filter(x=>x.arah==='SHORT').map(x=>x.r))},besar:besar.length,baris_besar:sum(besar.map(x=>x.n)),top:{d:top.d,arah:top.arah,n:top.n},hari:new Set(K.map(x=>x.d)).size}}
+function klasterMd(out){let m='\n## Klaster hari-arah (unit independen kasar)\n';
+ for(const e of out.engines){const k=e.klaster;if(!k||!k.ok){m+=`- ${e.id}: data belum cukup\n`;continue}
+  m+=`- ${e.id}: ${k.n} baris terisi = ${k.u} klaster hari-arah (${k.hari} hari); R/klaster ${f2(k.all.mean)} ± ${f2(k.all.se)} (SD ${f2(k.all.sd)}, t ${f2(k.all.t)}${k.u<30?', N<30':''}); klaster >=10 baris: ${k.besar} (memuat ${k.baris_besar} baris = ${(100*k.baris_besar/k.n).toFixed(0)}%); klaster terbesar ${k.top.d} ${k.top.arah} ${k.top.n} baris; per arah (R/klaster ± galat baku): LONG n=${k.arah.LONG.u} ${f2(k.arah.LONG.mean)} ± ${f2(k.arah.LONG.se)}, SHORT n=${k.arah.SHORT.u} ${f2(k.arah.SHORT.mean)} ± ${f2(k.arah.SHORT.se)}\n`}
+ return m+'- Catatan: klaster = baris terisi dengan tanggal UTC sinyal dan arah sama. Klaster pada hari berurutan masih berkorelasi (rezim sama), jadi ini batas atas independensi. |t| < 2 berarti belum dapat dibedakan dari nol. Jangan ditafsirkan sebelum klaster >= 30.\n'}
 function levelMd(out){let m='\n## Level unik (trade independen)\n';
  for(const e of out.engines){const l=e.level;if(!l||!l.ok){m+=`- ${e.id}: data belum cukup\n`;continue}
   m+=`- ${e.id}: terisi ${l.n} baris = ${l.u} level unik (duplikat ${l.dup}); N efektif ${l.neff.toFixed(0)}; R/trade per baris ${f2(e.all.netR)} vs R/level ${f2(l.mean)} (SD ${f2(l.sd)}, SQN level ${f2(l.sqn)}${l.u<30?', N<30':''}); TP/SL/kedaluwarsa per level (baris pertama) ${l.tp}/${l.sl}/${l.exp}; level paling berulang ${l.big.a} ${l.big.d} ${l.big.n}x; per arah (R/level ± galat baku antar-level): LONG n=${l.arah.LONG.u} ${f2(l.arah.LONG.mean)} ± ${f2(l.arah.LONG.se)}, SHORT n=${l.arah.SHORT.u} ${f2(l.arah.SHORT.mean)} ± ${f2(l.arah.SHORT.se)}\n`}
@@ -131,7 +143,7 @@ for(const e of out.engines)md+=`| ${e.nama} | ${e.all.sinyal} | ${e.all.terisi} 
 md+=`\n## LONG vs SHORT\n`;for(const e of out.engines)md+=`- ${e.id}: LONG n=${e.dir.LONG.terisi} R/trade ${f(e.dir.LONG.netR)}; SHORT n=${e.dir.SHORT.terisi} R/trade ${f(e.dir.SHORT.netR)}\n`;
 md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
 md+=`\n## Postingan terbaru @eliz883 (tickers: ${out.eliz.tickers.join(', ')||'-'})\n`;for(const p of out.eliz.posts.slice(0,5))md+=`- ${p.tgl}: ${p.teks.slice(0,400)}\n`;
-md+=OV+EVM.md+tharpMd(out)+levelMd(out)+resmiMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
+md+=OV+EVM.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
 out.laporan=md;
 let LG=[];if(!LOCAL){const r=await fetch(`https://${C.owner}.github.io/monitortn/laporan-log.json`);if(r.ok)LG=await r.json();else if(r.status!==404)throw new Error('laporan-log.json HTTP '+r.status+': build dihentikan agar riwayat tidak hilang')}
 if(process.env.LOG_IN)LG=JSON.parse(fs.readFileSync(process.env.LOG_IN,'utf8'));
