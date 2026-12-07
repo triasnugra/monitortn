@@ -54,8 +54,8 @@ async function gapDiag(){const t=(await bj('ticker/24hr')).filter(x=>x.symbol.en
 
 // Tag ringan dari teks @eliz883 (untuk dicocokkan, BUKAN untuk memicu keputusan)
 export function tagEliz(t){const s=String(t).toLowerCase(),tg=[];
- if(/volume/.test(s)&&/(low|little|rendah|thin|weak|lack|pointless|without)/.test(s))tg.push('volume_rendah');
- if(/order ?books?/.test(s)&&/(empty|thin|shallow)/.test(s))tg.push('orderbook_tipis');
+ if(/volume/.test(s)&&/\b(low|little|rendah|thin|weak|lack|pointless|without)\b/.test(s))tg.push('volume_rendah');
+ if(/order ?books?/.test(s)&&/\b(empty|thin|shallow)\b/.test(s))tg.push('orderbook_tipis');
  if(/choppy|mess|pointless|no clear|unreliable|sideways|range-bound|directionless|no direction/.test(s))tg.push('choppy');
  return tg}
 
