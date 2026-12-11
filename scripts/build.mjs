@@ -63,11 +63,11 @@ const dir={};for(const s of['LONG','SHORT'])dir[s]=stats(all.filter(r=>r.arah===
  else if(age>36){const cm=await lastCommit(e),cage=cm==null?null:(now-cm)/36e5;
   if(cage!=null&&cage<=36)W('info',e.id,`Tidak ada baris jurnal baru ${age.toFixed(0)} jam, tetapi journal.json di-commit ${cage.toFixed(0)} jam lalu: workflow tampak hidup (mesin selektif)`,null);
   else W('kuning',e.id,`Baris jurnal terakhir ${age.toFixed(0)} jam lalu`+(cage==null?' (waktu commit tidak terbaca)':`, commit terakhir journal.json ${cage.toFixed(0)} jam lalu`)+'. Bisa berarti memang tidak ada sinyal, bukan workflow mati','Buka tab Actions di repo mesin sekali untuk memastikan')}
- if(st.sinyalPerHari>10)W('kuning',e.id,`Overtrading: ${st.sinyalPerHari.toFixed(0)} sinyal/hari. @eliz883: tidak harus trading tiap hari`,'Tambah batas harian dan skor minimum (seperti tnv2c2)');
+ if(st.sinyalPerHari>10)W('kuning',e.id,`Overtrading: ${st.sinyalPerHari.toFixed(0)} sinyal/hari. @eliz883: tidak harus trading tiap hari`,'Catatan untuk protokol berikutnya; mesin tidak diubah selama forward test');
  if(st.terisi<30)W('info',e.id,`Sampel kecil (${st.terisi} trade terisi): hasil belum bermakna`,'Tunggu data; jangan ubah mesin');
  const L=dir.LONG,S=dir.SHORT;
- if(L.terisi>=15&&S.terisi>=15&&(L.netR??0)<0&&(S.netR??0)>0.3)W('kuning',e.id,`Hasil bertumpu pada satu arah: LONG ${f2(L.netR)}R (n=${L.terisi}) vs SHORT ${f2(S.netR)}R (n=${S.terisi}). Kemungkinan bergantung rezim pasar`,'Pertimbangkan filter searah tren makro; uji lintas rezim');
- if(st.sinyal&&st.tdkIsi/st.sinyal>.3)W('kuning',e.id,`${(100*st.tdkIsi/st.sinyal).toFixed(0)}% sinyal tidak terisi: entry limit terlalu jauh`,'Batasi jarak entry ke harga (tnv2c2: maks 0,75R)');
+ if(L.terisi>=15&&S.terisi>=15&&(L.netR??0)<0&&(S.netR??0)>0.3)W('kuning',e.id,`Hasil bertumpu pada satu arah: LONG ${f2(L.netR)}R (n=${L.terisi}) vs SHORT ${f2(S.netR)}R (n=${S.terisi}). Kemungkinan bergantung rezim pasar`,'Hanya catatan: tunggu uji sebelum/sesudah rebound (lihat bagian Uji sebelum/sesudah rebound); mesin tidak diubah');
+ if(st.sinyal&&st.tdkIsi/st.sinyal>.3)W('kuning',e.id,`${(100*st.tdkIsi/st.sinyal).toFixed(0)}% sinyal tidak terisi: entry limit terlalu jauh`,'Catatan untuk protokol berikutnya; mesin tidak diubah selama forward test');
  if(st.minggu<12)W('info',e.id,`Hanya ${st.minggu} minggu data: CI per minggu belum dapat dihitung`,'Syarat 20 minggu tetap penentu')}
 
 // ===== Lapisan uji ala Van Tharp: SQN, sensitivitas biaya, distribusi R =====
@@ -116,6 +116,18 @@ function tharpMd(out){let m='\n## Uji ala Van Tharp (SQN, biaya, distribusi R)\n
   m+=`- ${e.id}: N=${t.n}, R/trade ${t.mean.toFixed(2)}, SD ${t.sd.toFixed(2)}, SQN ${t.sqn==null?'-':t.sqn.toFixed(2)} (SQN100 ${t.sqn100==null?'-':t.sqn100.toFixed(2)}, ${t.cls}); biaya impas ${t.be.toFixed(2)}%; biaya 0,1/0,3/0,5%: ${[1,3,4].map(i=>t.biaya[i].r.toFixed(2)).join(' / ')}R; 3 trade teratas = ${t.top3==null?'-':(t.top3*100).toFixed(0)+'%'} dari total untung; R/trade tanpa 3 teratas ${t.meanEx3==null?'-':t.meanEx3.toFixed(2)}\n    distribusi R: ${t.dist.map(d=>d.l+': '+d.n).join(' | ')}\n`}
  return m+'- Catatan: SQN bergantung pada jumlah trade; sebelum N >= 30 jangan ditafsirkan. Skala kelas SQN adalah acuan umum, cocokkan dengan buku.\n'}
 function f2(x){return x==null?'-':x.toFixed(2)}
+function proyMd(out){let m='\n## Proyeksi gerbang (laju resmi, perkiraan kasar)\n';let ada=false;
+ for(const e of out.engines){const p=e.proy;if(!p)continue;ada=true;
+  m+=`- ${e.id}: laju ${p.pace.toFixed(1)} trade terisi/minggu aktif; sisa ${p.sisa} minggu menuju ${out.cfg.minWeeks} (paling cepat sekitar ${p.tgl}); perkiraan trade resmi saat itu ~${Math.round(p.proy)}/${out.cfg.minTrades}${p.cukup?'':'; 150 trade pada laju ini baru sekitar '+p.tgl150}\n`}
+ if(!ada)return '';
+ return m+'- Catatan: laju dihitung dari hanya beberapa minggu dan bergantung rezim pasar, jadi proyeksi ini kasar. Keputusan memperpanjang jendela harus dicatat SEBELUM melihat hasil, dengan N target tetap (bukan berhenti saat hasil tampak bagus).\n'}
+function splitMd(){const S=C.splitRebound;if(!S||!S.tgl)return '';
+ let m=`\n## Uji sebelum/sesudah rebound (didaftarkan di muka: potong menurut tanggal sinyal UTC ${S.tgl})\n`;
+ for(const [id,all] of Object.entries(ENG)){const f=all.filter(fin),a=klasterStat(f.filter(r=>r.waktu.slice(0,10)<S.tgl)),b=klasterStat(f.filter(r=>r.waktu.slice(0,10)>=S.tgl));
+  const ok=b&&b.ok&&b.u>=(S.minKlaster||30);
+  const ln=(k,pre)=>!k||!k.ok?'belum ada data':(pre||ok)?`${k.u} klaster, R/klaster ${f2(k.all.mean)} ± ${f2(k.all.se)}; LONG n=${k.arah.LONG.u} ${f2(k.arah.LONG.mean)} ± ${f2(k.arah.LONG.se)}, SHORT n=${k.arah.SHORT.u} ${f2(k.arah.SHORT.mean)} ± ${f2(k.arah.SHORT.se)}`:`${k.u}/${S.minKlaster||30} klaster; angka sengaja belum ditampilkan`;
+  m+=`- ${id}: sebelum: ${ln(a,true)} | sesudah: ${ln(b,false)}\n`}
+ return m+'- Catatan: hanya trade yang SUDAH selesai; hasil sinyal terbaru baru lengkap setelah masa order 7 hari. Potongan ditetapkan sebelum data pasca-rebound cukup supaya tidak dipilih setelah melihat hasil. Satu rezim pasca-rebound yang pendek: jangan jadikan alasan mengubah mesin.\n'}
 function resmiMd(out){let m='\n## Hitungan resmi mesin (forward-report.json, satu order aktif per koin)\n';
  for(const e of out.engines){const r=e.resmi;m+=r?`- ${e.id}: terisi ${r.terisi}/${out.cfg.minTrades}, minggu berbeda ${r.minggu}/${out.cfg.minWeeks}, selesai ${r.selesai}, menunggu ${r.menunggu}, dilewati dedupe ${r.dedupe}${r.mesinLain?`, diabaikan karena mesin berubah ${r.mesinLain}`:''}; evaluasi ${r.ready?'BOLEH':'BELUM boleh'} (laporan mesin ${r.dibuat?r.dibuat.slice(0,16):'-'} UTC); monitor menghitung terisi ${e.all.terisi} baris tanpa dedupe itu\n`:`- ${e.id}: forward-report.json tidak tersedia\n`}
  return m+'- Catatan: hitungan resmi inilah yang dipakai gerbang protokol. Mesin sengaja menyembunyikan angka kinerja sampai gerbang terpenuhi.\n'}
@@ -126,6 +138,11 @@ async function getFwd(e){try{if(LOCAL){const p=`${LOCAL}/${e.repo}-main/data/${e
  const r=await fetch(`https://raw.githubusercontent.com/${C.owner}/${e.repo}/main/data/${e.fwd||'forward-report.json'}`,{headers:TOK?{Authorization:'token '+TOK}:{},signal:AbortSignal.timeout(10000)});return r.ok?await r.json():null}catch{return null}}
 for(const e of out.engines){const CE=C.engines.find(x=>x.id===e.id),F=await getFwd(CE);e.resmi=F&&F.counts?{terisi:F.counts.terisi,selesai:F.counts.selesai,menunggu:F.counts.menunggu,dedupe:F.counts.dilewati_dedupe,minggu:F.counts.minggu_berbeda,ready:!!F.ready,mesinLain:F.counts.diabaikan_mesin_lain||0,dibuat:F.dibuat||null,protMulai:(F.protocol&&F.protocol.mulai)||null,protEngine:(F.protocol&&F.protocol.engine)||null}:null;
  if(e.resmi&&e.resmi.protMulai&&e.resmi.protMulai.slice(0,10)<e.start)W('merah',e.id,`Hitungan resmi memakai protokol yang mulai ${e.resmi.protMulai.slice(0,10)}, lebih awal dari start mesin ${e.start}: angka gerbang bisa mencakup baris warisan mesin lain`,'Periksa field fwd di config.json (file forward-report mana yang dibaca) dan forward-protocol di repo mesin')}
+for(const e of out.engines){const r=e.resmi;if(!r||!(r.minggu>=3)||!(r.terisi>=0))continue;
+ const pace=r.terisi/r.minggu,sisa=Math.max(0,out.cfg.minWeeks-r.minggu),proy=r.terisi+pace*sisa,tg=w=>new Date(now+w*7*DAY).toISOString().slice(0,10),
+  tgl150=pace>0?tg(Math.max(0,(out.cfg.minTrades-r.terisi)/pace)):'-';
+ e.proy={pace,sisa,proy,tgl:tg(sisa),tgl150,cukup:proy>=out.cfg.minTrades};
+ if(!e.proy.cukup&&sisa>0)W('info',e.id,`Laju resmi ${pace.toFixed(1)} trade terisi/minggu aktif: saat minggu ke-${out.cfg.minWeeks} (paling cepat sekitar ${e.proy.tgl}) perkiraan hanya ~${Math.round(proy)}/${out.cfg.minTrades} trade; 150 trade baru tercapai sekitar ${tgl150}`,'Putuskan sebelum melihat hasil apakah jendela diperpanjang (N target tetap 150); bukan keputusan mesin')}
 let EZ=[];try{EZ=JSON.parse(fs.readFileSync('data/eliz-posts.json','utf8'))}catch{}
 const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>{if(!['EUR','USD'].includes(m[1]))tick.add(m[1])}));
 out.eliz={posts:EZ.slice(-10).reverse(),tickers:[...tick],lastPost:EZ.at(-1)?.tgl||null,cocok:[...tick].map(t=>({t,sinyal:out.engines.map(e=>({e:e.id,n:e.jurnal.slice(0,120).filter(r=>r.a===t).slice(0,3).map(r=>r.d+' '+r.w.slice(5,10)+' '+r.h)}))}))};
@@ -143,7 +160,7 @@ for(const e of out.engines)md+=`| ${e.nama} | ${e.all.sinyal} | ${e.all.terisi} 
 md+=`\n## LONG vs SHORT\n`;for(const e of out.engines)md+=`- ${e.id}: LONG n=${e.dir.LONG.terisi} R/trade ${f(e.dir.LONG.netR)}; SHORT n=${e.dir.SHORT.terisi} R/trade ${f(e.dir.SHORT.netR)}\n`;
 md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
 md+=`\n## Postingan terbaru @eliz883 (tickers: ${out.eliz.tickers.join(', ')||'-'})\n`;for(const p of out.eliz.posts.slice(0,5))md+=`- ${p.tgl}: ${p.teks.slice(0,400)}\n`;
-md+=OV+EVM.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
+md+=OV+EVM.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out)+proyMd(out)+splitMd();md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
 out.laporan=md;
 let LG=[];if(!LOCAL){const r=await fetch(`https://${C.owner}.github.io/monitortn/laporan-log.json`);if(r.ok)LG=await r.json();else if(r.status!==404)throw new Error('laporan-log.json HTTP '+r.status+': build dihentikan agar riwayat tidak hilang')}
 if(process.env.LOG_IN)LG=JSON.parse(fs.readFileSync(process.env.LOG_IN,'utf8'));

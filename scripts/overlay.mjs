@@ -60,6 +60,9 @@ export function tagEliz(t){const s=String(t).toLowerCase(),tg=[];
  return tg}
 
 const f2=x=>x==null?'-':x.toFixed(2);
+// SE rata-rata dengan klaster (hari+arah): sqrt(sum_c (sum_i(x-m))^2)/n. Lebih jujur daripada SE per baris saat sinyal bergelombang.
+const cse=a=>{const n=a.length;if(n<2)return null;const m=a.reduce((s,x)=>s+x.x,0)/n,c={};for(const x of a)c[x.c]=(c[x.c]||0)+x.x-m;return Math.sqrt(Object.values(c).reduce((s,v)=>s+v*v,0))/n};
+const ncl=a=>new Set(a.map(x=>x.c)).size;
 export async function overlay(out,C,RES,ALL){
  const today=new Date().toISOString().slice(0,10),cap=C.dailyCap||5;
  let reg=null,eu=null;
@@ -89,8 +92,8 @@ export async function overlay(out,C,RES,ALL){
 
  // uji batas harian (hipotesis): sinyal ke-(cap+1) dst pada hari yang sama
  const rowsToday=ALL.filter(x=>x.d===today),lewat=rowsToday.filter(x=>x.rk>cap).length;
- const G={};for(const x of ALL){if(x.R==null)continue;const g=x.rk>cap?'lewat':'dalam';const s=G[g]??={n:0,tp:0,r:0};s.n++;if(x.h==='TP')s.tp++;s.r+=x.R}
- out.ujiHarian={cap,hariIni:rowsToday.length,lewatHariIni:lewat,grup:Object.entries(G).map(([g,s])=>({g:g==='lewat'?`lewat batas (sinyal ke-${cap+1} dst)`:`dalam batas (maks ${cap}/hari)`,n:s.n,tp:s.tp,r:s.r/s.n}))};
+ const G={};for(const x of ALL){if(x.R==null)continue;const g=x.rk>cap?'lewat':'dalam';const s=G[g]??={n:0,tp:0,r:0,v:[]};s.n++;if(x.h==='TP')s.tp++;s.r+=x.R;s.v.push({c:x.d+'|'+x.arah,x:x.R})}
+ out.ujiHarian={cap,hariIni:rowsToday.length,lewatHariIni:lewat,grup:Object.entries(G).map(([g,s])=>({g:g==='lewat'?`lewat batas (sinyal ke-${cap+1} dst)`:`dalam batas (maks ${cap}/hari)`,n:s.n,tp:s.tp,r:s.r/s.n,se:cse(s.v),k:ncl(s.v)}))};
  const WG={};for(const x of ALL){if(x.R==null)continue;const w=new Date(x.d+'T00:00:00Z').getUTCDay(),g=(w===0||w===6)?'akhir pekan (Sab/Min UTC)':'hari kerja';const s=WG[g]??={n:0,tp:0,r:0,q:0};s.n++;if(x.h==='TP')s.tp++;s.r+=x.R;s.q+=x.R*x.R}
  let UNIT=null;{const U={akhir:{},kerja:{}};for(const x of ALL){if(x.R==null)continue;const t=Date.parse(x.d+'T00:00:00Z'),w=new Date(t).getUTCDay(),we=w===0||w===6,k=we?(w===0?t-DAY:t):t-((w+6)%7)*DAY,B=we?U.akhir:U.kerja,e=B[k]??={n:0,s:0};e.n++;e.s+=x.R}
   const sm=B=>{const v=Object.values(B).map(e=>e.s/e.n),u=v.length,mu=u?v.reduce((a,b)=>a+b,0)/u:null,sd=u>1?Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/(u-1)):null;return{u,mean:mu,se:sd==null?null:sd/Math.sqrt(u)}};UNIT={akhirPekan:sm(U.akhir),hariKerja:sm(U.kerja)}}
@@ -117,17 +120,17 @@ export async function overlay(out,C,RES,ALL){
   r.kp=kp;r.kn=kn;
   const k=`${e.id}|${r.a}|${r.w}|${r.d}`;if(kp!=='-'&&!seen.has(k))seen.set(k,{k,t:new Date().toISOString(),kp,rg:reg?.status||'?',bf:r.w<today2})}
  const dec=[...seen.values()].slice(-3000),G2={};
- for(const d of dec){const x=RES[d.k];if(d.bf||!x||x.R==null)continue;const g=d.kp==='SIAP'?'SIAP':d.kp==='LEWAT BATAS'?'LEWAT BATAS':'LAINNYA';const s=G2[g]??={n:0,tp:0,r:0};s.n++;if(x.h==='TP')s.tp++;s.r+=x.R}
- out.audit={catatan:'Keputusan dicatat saat sinyal pertama kali terlihat (tanpa backfill). Baca hanya bila tiap grup >= 30.',grup:Object.entries(G2).map(([g,s])=>({g,n:s.n,tp:s.tp,r:s.r/s.n})),total:dec.length};
+ for(const d of dec){const x=RES[d.k];if(d.bf||!x||x.R==null)continue;const g=d.kp==='SIAP'?'SIAP':d.kp==='LEWAT BATAS'?'LEWAT BATAS':'LAINNYA';const s=G2[g]??={n:0,tp:0,r:0,v:[]};s.n++;if(x.h==='TP')s.tp++;s.r+=x.R;const q=d.k.split('|');s.v.push({c:q[2]+'|'+q[3],x:x.R})}
+ out.audit={catatan:'Keputusan dicatat saat sinyal pertama kali terlihat (tanpa backfill). Baca hanya bila tiap grup >= 30. ± = galat baku dengan klaster (hari+arah); selisih antar-grup yang kurang dari ~2x gabungan ± belum berarti.',grup:Object.entries(G2).map(([g,s])=>({g,n:s.n,tp:s.tp,r:s.r/s.n,se:cse(s.v),k:ncl(s.v)})),total:dec.length};
  out.gapDiag=null;try{out.gapDiag=await gapDiag();if(out.gapDiag.gagal.length)out.warnings.push({lvl:'kuning',e:'tnv2c2',t:`${out.gapDiag.gagal.length}/${out.gapDiag.cek} koin top volume punya candle harian bolong: ${out.gapDiag.gagal.map(x=>x.s).join(', ')}`,aksi:'Cek apakah ini saham tokenisasi; jika ya, pertimbangkan toleransi bolong di checkBars'})}catch{}
  fs.writeFileSync('site/decisions.json',JSON.stringify(dec));
 
  let m=`\n## Kondisi pasar objektif\n`+(reg?`- Status: ${reg.status}${reg.flags.length?' ('+reg.flags.join('; ')+')':''}\n- Volume altcoin (median 7 hari / median 60 hari, ${reg.volN} koin): ${reg.volRatio==null?'-':reg.volRatio.toFixed(2)+'x'}; BTC: ${reg.btcVr.toFixed(2)}x\n- ATR14 BTC ${reg.atrPct.toFixed(1)}%, range 14 hari ${reg.range14.toFixed(1)}%\n`:'- tidak tersedia\n')+(eu?`- EUR/USD ${eu.arah} (1 hari ${eu.d1.toFixed(2)}%, 3 hari ${eu.d3.toFixed(2)}%)\n`:'');
- m+=`\n## Uji batas harian (hipotesis, bukan aturan mesin)\nBatas uji ${cap}/hari. Hari ini ${rowsToday.length} sinyal, ${lewat} melewati batas.\n`+(out.ujiHarian.grup.map(g=>`- ${g.g}: n=${g.n}, TP=${g.tp}, R/trade ${g.r.toFixed(2)}`).join('\n')||'- belum ada data')+'\n';
+ m+=`\n## Uji batas harian (hipotesis, bukan aturan mesin)\nBatas uji ${cap}/hari. Hari ini ${rowsToday.length} sinyal, ${lewat} melewati batas.\n`+(out.ujiHarian.grup.map(g=>`- ${g.g}: n=${g.n}, TP=${g.tp}, R/trade ${g.r.toFixed(2)}${g.se!=null?' ± '+g.se.toFixed(2)+' ('+g.k+' klaster)':''}`).join('\n')||'- belum ada data')+'\n';
  m+=`\n## Uji akhir pekan (hipotesis)\n${out.ujiAkhirPekan.grup.map(g=>`- ${g.g}: n=${g.n}, TP=${g.tp}, R/trade ${g.r.toFixed(2)}${g.se!=null?' ± '+g.se.toFixed(2):''}`).join('\n')||'- belum ada data'}\n- Per unit independen (R rata-rata per akhir pekan / per minggu kerja, ± galat baku antar-unit): ${UNIT?`akhir pekan ${UNIT.akhirPekan.u} unit ${f2(UNIT.akhirPekan.mean)} ± ${f2(UNIT.akhirPekan.se)}; hari kerja ${UNIT.hariKerja.u} unit ${f2(UNIT.hariKerja.mean)} ± ${f2(UNIT.hariKerja.se)}`:'-'}\n- ${out.ujiAkhirPekan.catatan}\n`;
  m+=`\n## Uji volume vs @eliz883\n- Postingan yang menyebut orderbook tipis: ${out.ujiEliz.postOrderbookTipis}\n- Postingan yang menyebut volume rendah: ${out.ujiEliz.postVolumeRendah}; hari terukur: ${out.ujiEliz.hariTerukur}; cocok: ${out.ujiEliz.cocok}\n${out.ujiEliz.rinci.map(x=>`- ${x.d}: volume ${x.vr.toFixed(2)}x, ${x.flag?'ditandai rendah':'TIDAK ditandai'}${x.bf?' (rekonstruksi)':''}\n`).join('')}${out.ujiEliz.sebaran?`- Sebaran 21 hari terakhir: ${out.ujiEliz.sebaran.n} hari, ${out.ujiEliz.sebaran.rendah} di bawah ${TH.volRendah}; min ${out.ujiEliz.sebaran.min.toFixed(2)}, median ${out.ujiEliz.sebaran.med.toFixed(2)}, maks ${out.ujiEliz.sebaran.max.toFixed(2)}\n`:''}- ${out.ujiEliz.catatan}\n`;
  m+=`\n## Keputusan monitor untuk sinyal menunggu\n`;
  for(const e of out.engines)for(const r of e.pending)m+=`- ${e.id} ${r.a} ${r.d} entry ${r.en}: ${r.kp} ${r.kn}\n`;
- m+=`\n## Audit lapisan keputusan\n${out.audit.grup.map(g=>`- ${g.g}: n=${g.n}, TP=${g.tp}, R/trade ${g.r.toFixed(2)}`).join('\n')||'- belum ada sinyal selesai'}\n`;
+ m+=`\n## Audit lapisan keputusan\n${out.audit.grup.map(g=>`- ${g.g}: n=${g.n}, TP=${g.tp}, R/trade ${g.r.toFixed(2)}${g.se!=null?' ± '+g.se.toFixed(2)+' ('+g.k+' klaster)':''}`).join('\n')||'- belum ada sinyal selesai'}\n`;
  if(ez!=null&&ez>3)m=`\n> PENGINGAT: postingan @eliz883 terakhir di monitor ${ez.toFixed(0)} hari lalu. Lampirkan postingan terbaru di chat.\n`+m;
  return m}
