@@ -29,6 +29,10 @@
   }
  ],
  "dailyCap": 5,
+ "splitRebound": {
+  "tgl": "2026-12-06",
+  "minKlaster": 30
+ },
  "makro": {
   "aktif": true,
   "warnJam": 72,
