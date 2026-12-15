@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import {catatanTnv2} from './catatan.mjs';
+import {corongMesin} from './corong.mjs';
 import {overlay} from './overlay.mjs';
 import {buildCanonical} from './signals-core.mjs';
 import {macroLayer} from './makro.mjs';
@@ -155,12 +157,14 @@ const SYNC=await syncKalender({cfg:C.makro?.sinkron,now,cacheUrl:`https://${C.ow
 if(SYNC.simpan){fs.mkdirSync('site',{recursive:true});fs.writeFileSync('site/kalender-auto.json',JSON.stringify(SYNC.simpan))}
 const EVM=macroLayer({cfg:C.makro,now,auto:SYNC,trades:ALL.map(x=>({t:pw(x.w),r:x.R,tp:x.h==='TP'}))});
 out.makro=EVM.makro;{const o={merah:0,kuning:1,info:2};out.warnings.unshift(...EVM.warnings.sort((a,b)=>o[a.lvl]-o[b.lvl]))}const f=(x,d=2)=>x==null?'-':x.toFixed(d),pc=x=>x==null?'-':(100*x).toFixed(0)+'%';
+const CAT=await catatanTnv2({C,ENG,JALL,out,now});out.catatan=CAT.out;out.warnings.unshift(...CAT.warnings);
+const COR=await corongMesin({C,now,LOCAL,TOK});out.corong=COR.out;out.warnings.unshift(...COR.warnings);
 let md=`# Laporan monitor untuk Claude (${out.updated})\n\n## Kinerja (hasil jurnal mesin, biaya ${C.costPct}% pulang-pergi)\n| Mesin | Sinyal | Terisi | TP/SL | Win TP/(TP+SL) | TP/terisi | R/trade | PF | Minggu | Sejak ${C.commonStart}: terisi / R/trade |\n|---|---|---|---|---|---|---|---|---|---|\n`;
 for(const e of out.engines)md+=`| ${e.nama} | ${e.all.sinyal} | ${e.all.terisi} | ${e.all.tp}/${e.all.sl} | ${pc(e.all.win)} | ${pc(e.all.tpRate)} | ${f(e.all.netR)} | ${f(e.all.pf)} | ${e.all.minggu} | ${e.sejakBersama.terisi} / ${f(e.sejakBersama.netR)} |\n`;
 md+=`\n## LONG vs SHORT\n`;for(const e of out.engines)md+=`- ${e.id}: LONG n=${e.dir.LONG.terisi} R/trade ${f(e.dir.LONG.netR)}; SHORT n=${e.dir.SHORT.terisi} R/trade ${f(e.dir.SHORT.netR)}\n`;
 md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
 md+=`\n## Postingan terbaru @eliz883 (tickers: ${out.eliz.tickers.join(', ')||'-'})\n`;for(const p of out.eliz.posts.slice(0,5))md+=`- ${p.tgl}: ${p.teks.slice(0,400)}\n`;
-md+=OV+EVM.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out)+proyMd(out)+splitMd();md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
+md+=OV+EVM.md+CAT.md+COR.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out)+proyMd(out)+splitMd();md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
 out.laporan=md;
 let LG=[];if(!LOCAL){const r=await fetch(`https://${C.owner}.github.io/monitortn/laporan-log.json`);if(r.ok)LG=await r.json();else if(r.status!==404)throw new Error('laporan-log.json HTTP '+r.status+': build dihentikan agar riwayat tidak hilang')}
 if(process.env.LOG_IN)LG=JSON.parse(fs.readFileSync(process.env.LOG_IN,'utf8'));
