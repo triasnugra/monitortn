@@ -51,12 +51,53 @@ function barAtas(){let b='';
  if(g)b+=`<div class="card"><b class="${g.status==='NORMAL'?'ok':g.status==='SELEKTIF'?'kuning':'merah'}">Pasar: ${esc(g.status)}</b> ${esc(g.flags.join('; ')||'kondisi normal')}<br><small>BTC ATR14 ${f(g.atrPct,1)}% · range 14 hari ${f(g.range14,1)}% · volume altcoin ${f(g.volRatio)}x (median 7/60 hari) · BTC ${f(g.btcVr)}x${D.eur?' · EUR/USD '+esc(D.eur.arah)+' ('+f(D.eur.d3)+'% 3 hari, informasi saja)':''}</small></div>`;
  b+=makroBar();return b}
 
+function catatanHtml(){const K=D.catatan;if(!K)return '';const c=K.cfg,ids=K.ids;
+ let h='<h2>Catatan &amp; pengaman per mesin</h2><div class="card w"><table><tr><th>Mesin<th>Progres gerbang<th>Rem darurat<th>SL beruntun<th>R trade terakhir<th>Batas jeda<th>Tren terkini<th>LONG sepanjang waktu</tr>';
+ for(const id of ids){const r=K.rem[id],p=K.progres[id],d=K.drift[id],L=K.longSemua[id],cl=r.status==='JEDA'?'merah':r.status==='WASPADA'||r.status==='TINJAU'?'kuning':'ok';
+  h+=`<tr><td><b>${esc(id)}</b><td>${p?`${p.terisi}/${p.minTrades} · ${p.minggu}/${p.minWeeks} mgg · <span class="${p.ready?'ok':'merah'}">${p.ready?'boleh':'belum'}</span>`+(p.tgl150?'<br><small>150 trade ~'+esc(p.tgl150)+'</small>':''):'-'}`;
+  h+=r.ok?`<td class="${cl}"><b>${esc(r.status)}</b>${r.pemicu.length?'<br><small>'+esc(r.pemicu.join('; '))+(r.jedaSampai?' · sampai '+esc(r.jedaSampai):'')+'</small>':''}<td>${r.streak}<td>${f(r.dd)} (${r.nJendela})<td><small>${r.batas.slBeruntun} SL / ${r.batas.ddR}R per ${r.batas.jendela}</small>`:'<td colspan=4>belum ada trade selesai';
+  h+=d.ok?`<td class="${d.melemah?'kuning':''}">${f(d.last)} (${d.w}) vs ${f(d.all)}<br><small>z ${f(d.z)}</small>`:`<td><small>belum cukup (${d.n}/${d.perlu})</small>`;
+  h+=`<td>${L.sinyal} sinyal · ${L.terisi} terisi</tr>`}
+ h+='</table><small>Rem darurat = aturan uang nyata (mesin tidak diubah). Ambang tn dan tnv2c2 dikalibrasi dari riwayat sendiri, jadi baru bermakna untuk data baru.</small>';
+ const b=K.btc;h+='<br><br><b>Fase BTC</b>: '+(b?`<span class="${b.fase==='NAIK'?'ok':b.fase==='TURUN'?'merah':'kuning'}"><b>${esc(b.fase)}</b></span> sejak ${esc(b.sejak)} (${b.hari} hari) · harga ${f(b.px,0)} · EMA20 ${f(b.e20,0)} · EMA50 ${f(b.e50,0)}`:'tidak tersedia')+'<br>';
+ if(K.pasca){const q=K.pasca;h+=`<br><b>Ujian pasca-balik sejak ${esc(q.mulai)}</b> (LONG terisi, angka R dibaca bila &ge; ${q.minLong}):<table><tr><th>Mesin<th>Sinyal<th>Terisi<th>R/trade</tr>`;
+  for(const id of ids){const x=q.per[id];if(x)h+=`<tr><td>${esc(id)}<td>${x.sinyal}<td>${x.terisi}/${q.minLong}<td>${x.siap?f(x.r):'<small>belum ditampilkan</small>'}</tr>`}h+='</table>'}
+ else h+='<small>Ujian pasca-balik menunggu BTC tren naik '+c.uji.konfirmasiHari+' hari berturut-turut (close &gt; EMA20 &gt; EMA50).</small><br>';
+ const S=Object.entries(K.seleksi||{});if(S.length){h+='<br><b>Nilai-tambah seleksi</b> (hasil baris '+esc(c.uji.pembanding)+' sebagai tolok ukur, dipisah oleh keputusan seleksi mesin)<table><tr><th>Mesin<th>Arah<th>Dipilih: n · R/trade<th>Tidak dipilih: n · R/trade<th>Pencocokan</tr>';
+  const vs=(x,g)=>x.n+' · '+(g.disembunyikan?'<small>disembunyikan</small>':f(x.r));for(const [id,g] of S)for(const a of['SHORT','LONG'])h+=`<tr><td>${esc(id)}<td>${a}<td>${vs(g[a].lolos,g)}<td>${vs(g[a].ditolak,g)}<td><small>${g.cocok}/${g.total}</small></tr>`;
+  h+=`</table><small>Belum bermakna bila n &lt; ${c.uji.minGrup} per kelompok; tetap dipengaruhi rezim pasar.${S.some(([,g])=>g.disembunyikan)?' Angka R disembunyikan sampai gerbang protokol mesin terpenuhi (sama seperti kunci evaluasi di repo mesin); ubah catatan.uji.sembunyiAngka di config.json untuk menampilkan.':''}</small><br>`}
+ if(K.manual&&K.manual.length){h+='<br><b>Catatan manual</b> (data/catatan.json)<ul>';for(const m of K.manual)h+=`<li><small>${esc(m.tgl)}${m.mesin?' ['+esc(m.mesin)+']':''}</small> ${esc(m.teks)}</li>`;h+='</ul>'}
+ return h+'</div>'}
+function corongHtml(){const K=D.corong;if(!K||!K.mesin||!Object.keys(K.mesin).length)return '';
+ const pc=x=>x==null?'-':Math.round(100*x)+'%',dl=x=>x==null?'-':(x>=0?'+':'')+Math.round(100*x)+' pp';
+ let h='<h2>Corong penolakan: mengapa tidak ada sinyal</h2><small>Satu kandidat bisa punya beberapa alasan, jadi persentase tidak berjumlah 100%. Sengaja tanpa hasil trade per alasan (kunci evaluasi protokol).</small>';
+ for(const [id,r] of Object.entries(K.mesin)){
+  h+=`<div class="card w"><b>${esc(r.nama||id)}</b> <small>(${esc(r.jenis)} · ${r.hari} hari: ${esc(r.dari||'-')} s/d ${esc(r.sampai||'-')})</small><br>`;
+  const t=r.tahap&&r.tahap.d14,u=r.tahap&&r.tahap.d7;
+  if(t&&r.jenis==='funnel'){const sl=x=>`dipindai ${x.dipindai} &rarr; tanpa pemicu ${x.tanpaPemicu}, data tidak valid ${x.dataTidakValid} &rarr; bertrigger ${x.bertrigger} &rarr; ditolak setup ${x.ditolakSetup} &rarr; lolos gerbang ${x.lolosGerbang} &rarr; <b>dicatat ${x.dicatat}</b>`;h+=`<small>14 hari: ${sl(t)}<br>7 hari: ${sl(u)}</small><br>`}
+  else if(t&&r.jenis==='gate'){const sl=x=>`kandidat ${x.kandidat} &rarr; ditolak gerbang ${x.ditolak} &rarr; <b>lolos ${x.lolos}</b>`;h+=`<small>14 hari: ${sl(t)} · 7 hari: ${sl(u)}</small><br>`}
+  else if(t){const sl=x=>`dipindai ${x.dipindai} &rarr; <b>sinyal ${x.lolos}</b> (${x.dipindai?pc(x.lolos/x.dipindai):'-'})`;h+=`<small>14 hari: ${sl(t)} · 7 hari: ${sl(u)}</small><br>`}
+  if(r.kosong&&r.kosong.n>0){h+=`<br><span class="kuning"><b>${r.kosong.n} hari terakhir tanpa sinyal</b></span> (${esc(r.kosong.sejak)} s/d ${esc(r.kosong.sampai)})`+(r.kosong.alasan&&r.kosong.alasan.length?': '+r.kosong.alasan.map(a=>esc(a.label)+' '+pc(a.pct)).join('; '):'')+'<br>'}
+  if(r.btcLong&&r.btcLong.hari)h+=`<small>BTC turun di weekly dan daily pada ${r.btcLong.terblokir} dari ${r.btcLong.hari} hari terakhir (LONG altcoin ditolak keras pada hari itu).</small><br>`;
+  if(r.jenis==='sesi'&&!r.adaAlasan)h+='<br><small>Log alasan tn belum ada: pasang patch scripts/jurnal.mjs di repo tn. Sementara hanya jumlah dipindai dan sinyal.</small><br>';
+  if(r.alasan&&r.alasan.length){const ar=r.arah14;
+   h+='<table><tr><th>Alasan<th>14 hari<th>7 hari<th>Semua<th>7 hari vs semua'+(ar?'<th>SHORT/LONG (14 hari)':'')+'</tr>';
+   for(const a of r.alasan){const cl=a.delta!=null&&Math.abs(a.delta)>=.15?'kuning':'';
+    h+=`<tr><td>${esc(a.label)}<br><small>${esc(a.kode)}</small><td>${pc(a.d14.pct)} <small>(${a.d14.n})</small><td>${pc(a.d7.pct)} <small>(${a.d7.n})</small><td>${pc(a.all.pct)} <small>(${a.all.n})</small><td class="${cl}">${dl(a.delta)}`+(ar?`<td>${(ar.SHORT||{})[a.kode]||0} / ${(ar.LONG||{})[a.kode]||0}`:'')+'</tr>'}
+   h+='</table>'}
+  if(r.akhir&&r.akhir.some(a=>a.all.n))h+='<small>Sesudah gerbang (kandidat lolos tetapi tidak dicatat): '+r.akhir.filter(a=>a.all.n).map(a=>esc(a.label)+' '+a.all.n).join(' · ')+'</small><br>';
+  if(r.pra)h+=`<small>Pra-gerbang v1 (${r.pra.hari} hari berlog): dipindai ${r.pra.dipindai}, tanpa sinyal ${r.pra.tanpa_sinyal}, SL lebar ${r.pra.sl_lebar}, data gagal ${r.pra.data_gagal}</small><br>`;
+  if(r.harian&&r.harian.length){h+='<details><summary><small>Harian (14 hari terakhir)</small></summary><table><tr><th>Tanggal<th>Dipindai<th>Kandidat<th>Sinyal<th>Alasan teratas<th>BTC tr/td</tr>';
+   for(const x of r.harian.slice().reverse())h+=`<tr><td>${esc(x.d)}<td>${x.dipindai==null?'-':x.dipindai}<td>${x.kandidat==null?'-':x.kandidat}<td>${x.sinyal}<td>${x.top?esc(x.top.label)+' <small>('+x.top.n+')</small>':'-'}<td>${x.btc?x.btc.tr+' / '+x.btc.td:'-'}</tr>`;
+   h+='</table></details>'}
+  h+='</div>'}
+ return h}
 function html(){const E=D.engines;let h=barAtas();
  h+='<h2>Perbandingan</h2><div class="card w"><table><tr><th>Mesin<th>Sinyal<th>Terisi<th>TP/SL<th>Win (CI95)<th>TP/terisi<th>R/trade<th>PF<th>Minggu<th>Sejak bersama: terisi · R/trade<th>LONG R<th>SHORT R<th>Layak uang nyata?</tr>';
  for(const e of E){const a=e.all;h+=`<tr><td><b>${esc(e.nama)}</b><td>${a.sinyal}<td>${a.terisi}<td>${a.tp}/${a.sl}<td>${pc(a.win)} ${a.winCI?'('+pc(a.winCI[0])+'-'+pc(a.winCI[1])+')':''}<td>${pc(a.tpRate)}<td>${f(a.netR)}<td>${f(a.pf)}<td>${a.minggu}<td>${e.sejakBersama.terisi} · ${f(e.sejakBersama.netR)}<td>${f(e.dir.LONG.netR)} (${e.dir.LONG.terisi})<td>${f(e.dir.SHORT.netR)} (${e.dir.SHORT.terisi})<td class="${e.layak?'ok':'merah'}">${e.layak?'LAYAK':'BELUM'}</tr>`}
  h+='</table></div><h2>Syarat uang sungguhan</h2>';
  for(const e of E)h+=`<div class="card"><b>${esc(e.nama)}</b>: `+e.ready.map(x=>`<span class="${x[0]?'ok':'merah'}">${x[0]?'✔':'✖'} ${esc(x[1])}</span>`).join(' · ')+'</div>';
- h+=makroHtml()+'<h2>Warning</h2>';
+ h+=makroHtml()+catatanHtml()+corongHtml()+'<h2>Warning</h2>';
  for(const w of D.warnings)h+=`<div class="card"><b class="${esc(w.lvl)}">${esc(w.lvl.toUpperCase())}</b> [${esc(w.e)}] ${esc(w.t)}${w.aksi?'<br><small>Aksi: '+esc(w.aksi)+'</small>':''}</div>`;
  h+='<div id="psec">'+pSecHtml()+'</div>';
  h+='<div id="jsec">'+jSecHtml()+'</div>';
