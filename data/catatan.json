@@ -1,0 +1,36 @@
+[
+ {
+  "tgl": "2026-12-14",
+  "teks": "tnv2 sejak 12-03: 3 SL dari 4 trade terisi di rezim BTC turun (60k ke 47,6k). Sampel terlalu kecil; bukan alasan mengubah mesin. Ujian sebenarnya: saat BTC berbalik naik dan LONG mulai lolos gerbang.",
+  "tag": "rezim"
+ },
+ {
+  "tgl": "2026-12-14",
+  "teks": "Protokol tnv2 terkunci: jangan ubah core.mjs / trade-sim.mjs / gate.mjs. Perubahan desain (mis. entry saat tren turun kuat) = eksperimen terpisah (protokol v3).",
+  "tag": "aturan"
+ },
+ {
+  "tgl": "2026-12-14",
+  "teks": "Uang nyata hanya bila gerbang 150 trade / 20 minggu terpenuhi. Sebelum itu risiko maks 0,25% per trade dan patuhi rem darurat di monitor.",
+  "tag": "aturan"
+ },
+ {
+  "tgl": "2026-12-14",
+  "mesin": "tn",
+  "teks": "Ambang rem darurat tn (8 SL beruntun / -12R per 20 trade) dikalibrasi dari riwayat: 3 SL beruntun terjadi 32x dari 440 trade, jadi terlalu sensitif. Ini in-sample; nilai bukti hanya untuk data baru."
+ },
+ {
+  "tgl": "2026-12-14",
+  "mesin": "tnv2c2",
+  "teks": "tnv2c2 baru 21 trade selesai. Rem darurat 4 SL beruntun / -3R per 8 trade. Jangan menarik kesimpulan perbandingan dengan tn sebelum sampel jauh lebih besar."
+ },
+ {
+  "tgl": "2026-12-15",
+  "teks": "Angka seleksi (dipilih vs tidak dipilih) disembunyikan sampai gerbang protokol mesin terpenuhi, sama seperti kunci evaluasi di repo mesin. Ubah catatan.uji.sembunyiAngka di config.json hanya dengan keputusan sadar."
+ },
+ {
+  "tgl": "2026-12-15",
+  "mesin": "tnv2c2",
+  "teks": "Corong penolakan: alasan terbanyak = harga terlalu jauh dari entry. Ini sifat entry limit, bukan kerusakan. Jangan melonggarkan ambang jarak berdasarkan melihat hasil; perubahan = protokol baru."
+ }
+]
