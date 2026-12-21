@@ -118,6 +118,20 @@ function tharpMd(out){let m='\n## Uji ala Van Tharp (SQN, biaya, distribusi R)\n
  for(const e of out.engines){const t=e.tharp;if(!t||!t.ok){m+=`- ${e.id}: data belum cukup\n`;continue}
   m+=`- ${e.id}: N=${t.n}, R/trade ${t.mean.toFixed(2)}, SD ${t.sd.toFixed(2)}, SQN ${t.sqn==null?'-':t.sqn.toFixed(2)} (SQN100 ${t.sqn100==null?'-':t.sqn100.toFixed(2)}, ${t.cls}); biaya impas ${t.be.toFixed(2)}%; biaya 0,1/0,3/0,5%: ${[1,3,4].map(i=>t.biaya[i].r.toFixed(2)).join(' / ')}R; 3 trade teratas = ${t.top3==null?'-':(t.top3*100).toFixed(0)+'%'} dari total untung; R/trade tanpa 3 teratas ${t.meanEx3==null?'-':t.meanEx3.toFixed(2)}\n    distribusi R: ${t.dist.map(d=>d.l+': '+d.n).join(' | ')}\n`}
  return m+'- Catatan: SQN bergantung pada jumlah trade; sebelum N >= 30 jangan ditafsirkan. Skala kelas SQN adalah acuan umum, cocokkan dengan buku.\n'}
+function syaratMd(out){let m='\n## Syarat uang sungguhan\n';
+ for(const e of out.engines)m+=`- ${e.id}: ${e.layak?'LAYAK':'BELUM LAYAK'}; `+e.ready.map(x=>(x[0]?'[OK] ':'[BELUM] ')+x[1]).join('; ')+'\n';
+ return m+'- Catatan: syarat ini dihitung dari baris jurnal monitor; gerbang protokol resmi memakai hitungan mesin (lihat "Hitungan resmi mesin"). Sebelum LAYAK: risiko maks 0,25% per trade dan patuhi rem darurat.\n'}
+function cocokMd(out){const E=out.eliz;if(!E)return '';let m='\n## @eliz883: kecocokan ticker dengan sinyal engine (deskriptif, bukan sinyal)\n';
+ m+=`- Postingan terakhir di monitor: ${E.lastPost||'-'}; ticker disebut (30 postingan terakhir): ${E.tickers.join(', ')||'-'}\n`;
+ const ada=[],tanpa=[];
+ for(const c of E.cocok||[]){if(c.sinyal.some(s=>s.n.length))ada.push(`- $${c.t}: `+c.sinyal.map(s=>s.e+': '+(s.n.join('; ')||'tidak ada sinyal')).join(' | '));else tanpa.push(c.t)}
+ if(ada.length)m+=ada.join('\n')+'\n';
+ if(tanpa.length)m+=`- Tanpa sinyal engine (${tanpa.length} ticker): ${tanpa.join(', ')}\n`;
+ return m+'- Catatan: kecocokan = ada sinyal pada koin yang sama (maks 3 sinyal terbaru per mesin dari 120 baris jurnal terbaru), BUKAN kesamaan arah, waktu, atau horizon (@eliz883 sering membahas range makro). Jangan ditafsirkan sebagai validasi mesin.\n'}
+function bolongMd(out){const G=out.gapDiag;let m='\n## Diagnostik data bolong (candle harian)\n';
+ if(!G)return m+'- tidak terambil (akses Binance dari Actions gagal atau diagnostik tidak berjalan)\n';
+ m+=`- ${G.gagal.length}/${G.cek} koin top volume punya candle harian bolong dalam 130 hari terakhir: ${G.gagal.map(x=>x.s+' (celah '+x.gap+')').join(', ')||'tidak ada'}\n`;
+ return m+'- Catatan: koin saham tokenisasi sering punya celah akhir pekan/libur bursa dan bukan tanda data rusak. Hanya diagnostik; tidak mengubah mesin.\n'}
 function f2(x){return x==null?'-':x.toFixed(2)}
 function proyMd(out){let m='\n## Proyeksi gerbang (laju resmi, perkiraan kasar)\n';let ada=false;
  for(const e of out.engines){const p=e.proy;if(!p)continue;ada=true;
@@ -162,12 +176,12 @@ const CAT=await catatanTnv2({C,ENG,JALL,out,now});out.catatan=CAT.out;out.warnin
 const COR=await corongMesin({C,now,LOCAL,TOK});out.corong=COR.out;out.warnings.unshift(...COR.warnings);
 // Penghitung hipotesis + kalkulator usulan penyaring (hanya membaca; tidak mengubah mesin).
 const HIP=hipotesisLayer({C,ENG,out,now});out.hipotesis=HIP.out;out.warnings.unshift(...HIP.warnings);
-let md=`# Laporan monitor untuk Claude (${out.updated})\n\n## Kinerja (hasil jurnal mesin, biaya ${C.costPct}% pulang-pergi)\n| Mesin | Sinyal | Terisi | TP/SL | Win TP/(TP+SL) | TP/terisi | R/trade | PF | Minggu | Sejak ${C.commonStart}: terisi / R/trade |\n|---|---|---|---|---|---|---|---|---|---|\n`;
-for(const e of out.engines)md+=`| ${e.nama} | ${e.all.sinyal} | ${e.all.terisi} | ${e.all.tp}/${e.all.sl} | ${pc(e.all.win)} | ${pc(e.all.tpRate)} | ${f(e.all.netR)} | ${f(e.all.pf)} | ${e.all.minggu} | ${e.sejakBersama.terisi} / ${f(e.sejakBersama.netR)} |\n`;
+let md=`# Laporan monitor untuk Claude (${out.updated})\n\n## Kinerja (hasil jurnal mesin, biaya ${C.costPct}% pulang-pergi)\n| Mesin | Sinyal | Terisi | TP/SL | Win TP/(TP+SL) | Win CI95 | TP/terisi | R/trade | PF | Minggu | Sejak ${C.commonStart}: terisi / R/trade | Layak uang nyata? |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
+for(const e of out.engines)md+=`| ${e.nama} | ${e.all.sinyal} | ${e.all.terisi} | ${e.all.tp}/${e.all.sl} | ${pc(e.all.win)} | ${e.all.winCI?pc(e.all.winCI[0])+'-'+pc(e.all.winCI[1]):'-'} | ${pc(e.all.tpRate)} | ${f(e.all.netR)} | ${f(e.all.pf)} | ${e.all.minggu} | ${e.sejakBersama.terisi} / ${f(e.sejakBersama.netR)} | ${e.layak?'LAYAK':'BELUM'} |\n`;
 md+=`\n## LONG vs SHORT\n`;for(const e of out.engines)md+=`- ${e.id}: LONG n=${e.dir.LONG.terisi} R/trade ${f(e.dir.LONG.netR)}; SHORT n=${e.dir.SHORT.terisi} R/trade ${f(e.dir.SHORT.netR)}\n`;
-md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
+md+=syaratMd(out);md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
 md+=`\n## Postingan terbaru @eliz883 (tickers: ${out.eliz.tickers.join(', ')||'-'})\n`;for(const p of out.eliz.posts.slice(0,5))md+=`- ${p.tgl}: ${p.teks.slice(0,400)}\n`;
-md+=OV+EVM.md+CAT.md+COR.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out)+proyMd(out)+splitMd()+HIP.md;md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
+md+=OV+EVM.md+CAT.md+COR.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out)+proyMd(out)+splitMd()+HIP.md+cocokMd(out)+bolongMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
 out.laporan=md;
 let LG=[];if(!LOCAL){const r=await fetch(`https://${C.owner}.github.io/monitortn/laporan-log.json`);if(r.ok)LG=await r.json();else if(r.status!==404)throw new Error('laporan-log.json HTTP '+r.status+': build dihentikan agar riwayat tidak hilang')}
 if(process.env.LOG_IN)LG=JSON.parse(fs.readFileSync(process.env.LOG_IN,'utf8'));
