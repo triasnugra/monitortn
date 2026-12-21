@@ -116,5 +116,12 @@
   "jendelaPendek": 7,
   "jendelaMenengah": 14,
   "top": 8
+ },
+ "hipotesis": {
+  "alpha": 0.05,
+  "minKlaster": 30,
+  "filter": {
+   "bukaAngka": []
+  }
  }
 }
