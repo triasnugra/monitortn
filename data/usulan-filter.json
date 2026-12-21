@@ -1,0 +1,12 @@
+[
+ {
+  "id": "contoh-nonaktif",
+  "aktif": false,
+  "mesin": "tn",
+  "nama": "CONTOH format (nonaktif): buang SHORT dengan skor rendah",
+  "thesis": "Tulis alasan kausal SEBELUM melihat hasil. Contoh: setup skor rendah lebih sering gagal karena konfirmasi lemah.",
+  "implementasi": "Contoh: satu kondisi tambahan di filter sinyal; tidak mengubah core.mjs/trade-sim.mjs/gate.mjs di mesin yang berjalan.",
+  "didaftarkan": "2026-12-22",
+  "kondisi": { "arah": "SHORT", "skorMax": 40 }
+ }
+]
