@@ -129,7 +129,7 @@ export async function catatanMesin({ C, ENG, JALL, out, now, btc, catatanFile = 
     const d = res.drift[id] = drift(ENG[id], cfg.drift, net);
     if (d.ok && d.melemah && cfg.rem.mesin.includes(id)) W.push({ lvl: 'kuning', e: id, t: `Tren melemah: R/trade ${d.w} trade terakhir ${f2(d.last)} vs seluruh riwayat ${f2(d.all)} (z ${f2(d.z)})`, aksi: 'Diagnostik; belum tentu rezim berganti. Cek fase BTC dan arah (LONG/SHORT) sebelum menyimpulkan' });
     if (!r.ok || !cfg.rem.mesin.includes(id)) continue;
-    if (r.status === 'JEDA') W.push({ lvl: 'merah', e: id, t: `REM DARURAT: ${r.pemicu.join('; ')}. Trade terakhir ${r.terakhir.aset} ${r.terakhir.arah} ${r.terakhir.hasil} (${r.terakhir.tgl})`, aksi: `Jangan buka posisi uang nyata dari ${id} sampai ${r.jedaSampai} (atau sampai muncul TP). Forward test paper tetap jalan; mesin tidak diubah` });
+    if (r.status === 'JEDA') W.push({ lvl: 'merah', e: id, t: `REM DARURAT: ${r.pemicu.join('; ')}. Trade terakhir ${r.terakhir.aset} ${r.terakhir.arah} ${r.terakhir.hasil} (${r.terakhir.tgl})`, aksi: `Jangan buka posisi uang nyata dari ${id} sampai ${r.jedaSampai} (dapat lepas lebih awal bila tidak ada lagi pemicu yang terpenuhi). Forward test paper tetap jalan; mesin tidak diubah` });
     else if (r.status === 'TINJAU') W.push({ lvl: 'kuning', e: id, t: `Masa jeda rem darurat selesai (${r.pemicu.join('; ')})`, aksi: 'Tinjau manual; bila lanjut, mulai dengan risiko separuh' });
     else if (r.status === 'WASPADA') W.push({ lvl: 'kuning', e: id, t: `Waspada: ${r.streak} SL beruntun, R ${r.nJendela} trade terakhir ${f2(r.dd)}`, aksi: `Batas rem darurat ${id}: ${rc.slBeruntun} SL beruntun atau ${rc.ddR}R dalam ${rc.jendela} trade terakhir` });
   }
