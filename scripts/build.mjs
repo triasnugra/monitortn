@@ -1,3 +1,4 @@
+import './ambil.mjs';
 import fs from 'node:fs';
 import {catatanTnv2} from './catatan.mjs';
 import {corongMesin} from './corong.mjs';
@@ -36,11 +37,11 @@ const out={updated:new Date(now).toISOString(),cfg:{minTrades:C.minTrades,minWee
 const W=(lvl,e,t,aksi)=>out.warnings.push({lvl,e,t,aksi});
 const RES={};const ENG={};const ALL=[];const px={};async function price(a){if(a in px)return px[a];try{const r=await fetch(`https://data-api.binance.vision/api/v3/ticker/price?symbol=${a}USDT`,{signal:AbortSignal.timeout(8000)});px[a]=r.ok?+(await r.json()).price:null}catch{px[a]=null}return px[a]}
 // Sumber data tunggal: signals-core.mjs memilih analisis MILIK tiap mesin (berdasar hash engine, bukan nama agen/tanggal).
-const JALL={};for(const e of C.engines){try{JALL[e.id]=await getJ(e)}catch(x){/* dilaporkan di loop bawah */}}
+const JALL={},GAGAL={};for(const e of C.engines){try{JALL[e.id]=await getJ(e)}catch(x){GAGAL[e.id]=x.message}}
 const KAN=buildCanonical(JALL);
 for(const [m,L] of Object.entries(KAN.laporan))console.log('kanonik',m,JSON.stringify({baris:L.baris_mesin,sendiri:L.sendiri,warisan:L.warisan_v1,twin:L.twin_dibuang}));
 for(const e of C.engines){
- let J;try{J=JALL[e.id]??await getJ(e)}catch(x){W('merah',e.id,'Jurnal tidak terbaca: '+x.message,'Periksa nama repo di config.json atau secret MONITOR_TOKEN');continue}
+ const J=JALL[e.id];if(!J){W('merah',e.id,'Jurnal tidak terbaca: '+GAGAL[e.id]+'. Mesin ini TIDAK ada di build ini; angka gabungan (batas harian, akhir pekan, audit, hipotesis) tidak lengkap','Jalankan ulang workflow monitor; bila berulang, periksa config.json atau secret MONITOR_TOKEN');continue}
  const OWN=new Set(KAN.rows.filter(x=>x.mesin===e.id&&x.milik==='sendiri').map(x=>x.id)),all=J.filter(r=>OWN.has(e.id+'|'+r.id)&&r.waktu>=e.start),com=all.filter(r=>r.waktu>=C.commonStart),last=all.at(-1);
  if(!last){W('merah',e.id,'Tidak ada baris jurnal untuk agen '+e.agen,'Periksa config.json');continue}
  const dd={};[...all].sort((a,b)=>a.waktu<b.waktu?-1:a.waktu>b.waktu?1:0).forEach(r=>{const d=r.waktu.slice(0,10);dd[d]=(dd[d]||0)+1;r.rk=dd[d]});
@@ -161,7 +162,7 @@ for(const e of out.engines){const r=e.resmi;if(!r||!(r.minggu>=3)||!(r.terisi>=0
  e.proy={pace,sisa,proy,tgl:tg(sisa),tgl150,cukup:proy>=out.cfg.minTrades};
  if(!e.proy.cukup&&sisa>0)W('info',e.id,`Laju resmi ${pace.toFixed(1)} trade terisi/minggu aktif: saat minggu ke-${out.cfg.minWeeks} (paling cepat sekitar ${e.proy.tgl}) perkiraan hanya ~${Math.round(proy)}/${out.cfg.minTrades} trade; 150 trade baru tercapai sekitar ${tgl150}`,'Putuskan sebelum melihat hasil apakah jendela diperpanjang (N target tetap 150); bukan keputusan mesin')}
 let EZ=[];try{EZ=JSON.parse(fs.readFileSync('data/eliz-posts.json','utf8'))}catch{}
-const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>{if(!['EUR','USD'].includes(m[1]))tick.add(m[1])}));
+const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>{if(!['EUR','USD','TOTAL'].includes(m[1]))tick.add(m[1])}));
 out.eliz={posts:EZ.slice(-10).reverse(),tickers:[...tick],lastPost:EZ.at(-1)?.tgl||null,cocok:[...tick].map(t=>({t,sinyal:out.engines.map(e=>({e:e.id,n:e.jurnal.slice(0,120).filter(r=>r.a===t).slice(0,3).map(r=>r.d+' '+r.w.slice(5,10)+' '+r.h)}))}))};
 if(!EZ.length)W('kuning','eliz','data/eliz-posts.json kosong','Tambahkan postingan terbaru @eliz883');
 else if((now-new Date(EZ.at(-1).tgl))/DAY>3)W('kuning','eliz',`Postingan @eliz883 terakhir di monitor sudah ${((now-new Date(EZ.at(-1).tgl))/DAY).toFixed(0)} hari`,'Perbarui data/eliz-posts.json');
@@ -182,6 +183,7 @@ md+=`\n## LONG vs SHORT\n`;for(const e of out.engines)md+=`- ${e.id}: LONG n=${e
 md+=syaratMd(out);md+=`\n## Warning\n`;for(const w of out.warnings)md+=`- [${w.lvl}] ${w.e}: ${w.t}${w.aksi?' -> '+w.aksi:''}\n`;
 md+=`\n## Postingan terbaru @eliz883 (tickers: ${out.eliz.tickers.join(', ')||'-'})\n`;for(const p of out.eliz.posts.slice(0,5))md+=`- ${p.tgl}: ${p.teks.slice(0,400)}\n`;
 md+=OV+EVM.md+CAT.md+COR.md+tharpMd(out)+levelMd(out)+klasterMd(out)+resmiMd(out)+proyMd(out)+splitMd()+HIP.md+cocokMd(out)+bolongMd(out);md+=`\n## Permintaan\nEvaluasi laporan ini, cocokkan dengan postingan @eliz883 di atas, lalu buatkan full coding perbaikan (zip utuh siap commit lewat GitHub web UI). Prinsip: jangan ubah core.mjs/trade-sim.mjs selama forward test tanpa memulai protokol baru; jujur soal sampel kecil dan rezim pasar. Unggah zip repo mesin terbaru bila perlu diverifikasi.\n`;
+if(Object.keys(GAGAL).length)md=`> BUILD TIDAK LENGKAP: jurnal ${Object.keys(GAGAL).join(', ')} gagal diambil. Jangan bandingkan angka gabungan dengan laporan lain.\n\n`+md;
 out.laporan=md;
 let LG=[];if(!LOCAL){const r=await fetch(`https://${C.owner}.github.io/monitortn/laporan-log.json`);if(r.ok)LG=await r.json();else if(r.status!==404)throw new Error('laporan-log.json HTTP '+r.status+': build dihentikan agar riwayat tidak hilang')}
 if(process.env.LOG_IN)LG=JSON.parse(fs.readFileSync(process.env.LOG_IN,'utf8'));

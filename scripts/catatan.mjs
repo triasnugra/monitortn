@@ -189,7 +189,7 @@ export async function catatanMesin({ C, ENG, JALL, out, now, btc, catatanFile = 
   let md = '\n## Catatan & pengaman per mesin (tidak mengubah mesin)\n';
   for (const id of ids) {
     const r = res.rem[id], p = res.progres[id], d = res.drift[id], b = r.batas;
-    md += `- ${id}: ` + (p ? `progres terisi ${p.terisi}/${p.minTrades}, minggu ${p.minggu}/${p.minWeeks}${p.tgl150 ? ', 150 trade sekitar ' + p.tgl150 : ''}, evaluasi ${p.ready ? 'BOLEH' : 'BELUM boleh'}; ` : '')
+    md += `- ${id}: ` + (p ? `progres terisi ${p.terisi}/${p.minTrades}, minggu ${p.minggu}/${p.minWeeks}${p.terisi >= p.minTrades ? ', target trade sudah tercapai' : p.tgl150 ? ', 150 trade sekitar ' + p.tgl150 : ''}, evaluasi ${p.ready ? 'BOLEH' : 'BELUM boleh'}; ` : '')
       + (r.ok ? `rem darurat ${r.status} (${r.streak} SL beruntun; R ${r.nJendela} trade terakhir ${f2(r.dd)}; batas ${b.slBeruntun} SL beruntun atau ${b.ddR}R/${b.jendela} trade${r.pemicu.length ? '; pemicu: ' + r.pemicu.join(', ') + '; jeda sampai ' + r.jedaSampai : ''})` : 'rem darurat: belum ada trade selesai')
       + (d.ok ? `; tren ${d.w} trade terakhir ${f2(d.last)}R vs semua ${f2(d.all)}R (z ${f2(d.z)})` : `; tren: belum cukup (${d.n}/${d.perlu} trade)`)
       + `; LONG sepanjang waktu ${res.longSemua[id].sinyal} sinyal/${res.longSemua[id].terisi} terisi\n`;
