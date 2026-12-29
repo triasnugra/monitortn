@@ -160,9 +160,9 @@ for(const e of out.engines){const r=e.resmi;if(!r||!(r.minggu>=3)||!(r.terisi>=0
  const pace=r.terisi/r.minggu,sisa=Math.max(0,out.cfg.minWeeks-r.minggu),proy=r.terisi+pace*sisa,tg=w=>new Date(now+w*7*DAY).toISOString().slice(0,10),
   tgl150=pace>0?tg(Math.max(0,(out.cfg.minTrades-r.terisi)/pace)):'-';
  e.proy={pace,sisa,proy,tgl:tg(sisa),tgl150,cukup:proy>=out.cfg.minTrades};
- if(!e.proy.cukup&&sisa>0)W('info',e.id,`Laju resmi ${pace.toFixed(1)} trade terisi/minggu aktif: saat minggu ke-${out.cfg.minWeeks} (paling cepat sekitar ${e.proy.tgl}) perkiraan hanya ~${Math.round(proy)}/${out.cfg.minTrades} trade; 150 trade baru tercapai sekitar ${tgl150}`,'Putuskan sebelum melihat hasil apakah jendela diperpanjang (N target tetap 150); bukan keputusan mesin')}
+ if(!e.proy.cukup&&sisa>0)W('info',e.id,`Laju resmi ${pace.toFixed(1)} trade terisi/minggu aktif: saat minggu ke-${out.cfg.minWeeks} (paling cepat sekitar ${e.proy.tgl}) perkiraan hanya ~${Math.round(proy)}/${out.cfg.minTrades} trade; 150 trade baru tercapai sekitar ${tgl150}`,'Sudah diputuskan 2026-12-28: tunggu sampai 150 trade DAN 20 minggu (lihat catatan); bukan keputusan mesin')}
 let EZ=[];try{EZ=JSON.parse(fs.readFileSync('data/eliz-posts.json','utf8'))}catch{}
-const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>{if(!['EUR','USD','TOTAL'].includes(m[1]))tick.add(m[1])}));
+const tick=new Set();EZ.slice(-30).forEach(p=>[...p.teks.matchAll(/\$([A-Z]{2,10})/g)].forEach(m=>{if(!['EUR','USD','TOTAL','OTHERS'].includes(m[1]))tick.add(m[1])}));
 out.eliz={posts:EZ.slice(-10).reverse(),tickers:[...tick],lastPost:EZ.at(-1)?.tgl||null,cocok:[...tick].map(t=>({t,sinyal:out.engines.map(e=>({e:e.id,n:e.jurnal.slice(0,120).filter(r=>r.a===t).slice(0,3).map(r=>r.d+' '+r.w.slice(5,10)+' '+r.h)}))}))};
 if(!EZ.length)W('kuning','eliz','data/eliz-posts.json kosong','Tambahkan postingan terbaru @eliz883');
 else if((now-new Date(EZ.at(-1).tgl))/DAY>3)W('kuning','eliz',`Postingan @eliz883 terakhir di monitor sudah ${((now-new Date(EZ.at(-1).tgl))/DAY).toFixed(0)} hari`,'Perbarui data/eliz-posts.json');
