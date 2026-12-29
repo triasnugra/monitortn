@@ -32,5 +32,15 @@
   "tgl": "2026-12-15",
   "mesin": "tnv2c2",
   "teks": "Corong penolakan: alasan terbanyak = harga terlalu jauh dari entry. Ini sifat entry limit, bukan kerusakan. Jangan melonggarkan ambang jarak berdasarkan melihat hasil; perubahan = protokol baru."
+ },
+ {
+  "tgl": "2026-12-28",
+  "teks": "Diputuskan: evaluasi menunggu KEDUA syarat (150 trade terisi resmi DAN 20 minggu); jendela diperpanjang sampai N=150, tidak berhenti lebih awal dan N tidak diubah. Sejalan dengan syarat_evaluasi protokol. Dicatat sesudah angka sementara monitor terlihat.",
+  "tag": "aturan"
+ },
+ {
+  "tgl": "2026-12-28",
+  "teks": "Perbandingan dengan @eliz883 dipisah: scalp, makro_range, tak_jelas (label di data/eliz-label.json). Eksploratif: aturan label dibuat sesudah angka gabungan terlihat, sampel 7 sampai 12 per kelompok.",
+  "tag": "eliz"
  }
 ]
